@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Femmy</string>
+    <string name="title_activity_main">Femmy</string>
+    <string name="package_name">io.github.habitant5830.femmy</string>
+    <string name="custom_url_scheme">io.github.habitant5830.femmy</string>
+</resources>
