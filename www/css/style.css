@@ -127,6 +127,7 @@ main {
 }
 
 #load-more {
+  display: none;
   padding: 16px;
   margin: 0 auto;
   border: 1px solid #536b59;

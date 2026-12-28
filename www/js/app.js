@@ -3,9 +3,12 @@ const feedHeading = document.querySelector("#feed-heading");
 const postsContainer = document.querySelector("#posts-container");
 const feedStatus = document.querySelector("#feed-status");
 const loadMoreButton = document.querySelector("#load-more");
+const displayedPosts = new Set();
 
 let dataFeed = "all";
 let nextPage = null;
+let isLoading = false;
+let currentController = null;
 
 function filterPosts() {
   postsContainer.querySelectorAll(".post").forEach(function (feedPosts) {
@@ -19,6 +22,11 @@ function filterPosts() {
 
 // Fetch data from lemmy
 function loadPosts(feedType, page = null) {
+  // Is already loading?
+  if (isLoading && page) {
+    return;
+  }
+  isLoading = true;
   const url = new URL("https://lemmy.world/api/v3/post/list");
 
   url.searchParams.set("type_", feedType);
@@ -29,18 +37,37 @@ function loadPosts(feedType, page = null) {
     url.searchParams.set("page_cursor", page);
   }
   loadMoreButton.disabled = true;
-  fetch(url)
+  feedStatus.textContent = "Loading posts...";
+  const controller = new AbortController();
+  currentController = controller;
+  fetch(url, { signal: controller.signal })
     .then(function (response) {
       return response.json();
     })
     .then(function (data) {
       if (!page) {
         postsContainer.replaceChildren();
+        displayedPosts.clear();
       }
+
+      // Nextpage exists?
       nextPage = data.next_page;
+      if (nextPage) {
+        loadMoreButton.style.display = "block";
+      } else {
+        loadMoreButton.style.display = "none";
+      }
+
       console.log("Saved cursor:", nextPage);
       feedStatus.textContent = "";
       data.posts.forEach(function (postItems) {
+        // Deduplicating feed posts
+        const ap_id = postItems.post.ap_id;
+        if (displayedPosts.has(ap_id)) {
+          return;
+        }
+        displayedPosts.add(ap_id);
+
         const postUrl = new URL(postItems.post.ap_id);
         console.log(
           "Instance:",
@@ -86,18 +113,27 @@ function loadPosts(feedType, page = null) {
       });
     })
     .catch(function (error) {
+      if (controller.signal.aborted) {
+        return;
+      }
       console.error("Failed to load posts:", error);
       feedStatus.textContent =
         "Failed to load posts. Check your connection and try again.";
     })
     .finally(function () {
-      loadMoreButton.disabled = false;
+      if (currentController === controller) {
+        isLoading = false;
+        loadMoreButton.disabled = false;
+      }
     });
 }
 
 // Event listeners
 
 feedButtons.forEach(function (button) {
+  if (currentController) {
+    currentController.abort();
+  }
   button.addEventListener("click", function () {
     feedButtons.forEach(function (item) {
       item.classList.remove("active");
