@@ -45,6 +45,9 @@ function loadPosts(feedType, page = null) {
       return response.json();
     })
     .then(function (data) {
+      if (currentController !== controller) {
+        return;
+      }
       if (!page) {
         postsContainer.replaceChildren();
         displayedPosts.clear();
@@ -94,6 +97,14 @@ function loadPosts(feedType, page = null) {
         author.textContent = postItems.creator.name;
         author.classList.add("post-meta");
 
+        // Create score
+        const statsContainer = document.createElement("div");
+        const score = document.createElement("p");
+        const comment = document.createElement("p");
+        score.textContent = "Score: " + postItems.counts.score;
+        comment.textContent = "Comments: " + postItems.counts.comments;
+        statsContainer.classList.add("post-stats");
+
         // Append items to article
         article.appendChild(communityName);
         article.appendChild(title);
@@ -107,13 +118,16 @@ function loadPosts(feedType, page = null) {
         }
 
         article.appendChild(author);
+        statsContainer.appendChild(score);
+        statsContainer.appendChild(comment);
+        article.appendChild(statsContainer);
 
         // Append article to post container
         postsContainer.appendChild(article);
       });
     })
     .catch(function (error) {
-      if (controller.signal.aborted) {
+      if (controller.signal.aborted || currentController !== controller) {
         return;
       }
       console.error("Failed to load posts:", error);
@@ -131,10 +145,10 @@ function loadPosts(feedType, page = null) {
 // Event listeners
 
 feedButtons.forEach(function (button) {
-  if (currentController) {
-    currentController.abort();
-  }
   button.addEventListener("click", function () {
+    if (currentController) {
+      currentController.abort();
+    }
     feedButtons.forEach(function (item) {
       item.classList.remove("active");
     });
@@ -144,7 +158,6 @@ feedButtons.forEach(function (button) {
     nextPage = null;
     loadPosts(button.textContent);
     feedHeading.textContent = button.textContent + " Posts";
-    filterPosts();
   });
 });
 

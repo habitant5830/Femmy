@@ -90,6 +90,17 @@ main {
   margin-top: 12px;
 }
 
+.post-stats {
+  font-size: 13px;
+  color: #777777;
+  display: flex;
+  gap: 12px;
+}
+
+.post-stats p {
+  margin: 0;
+}
+
 .community {
   text-decoration: none;
 }
