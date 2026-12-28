@@ -63,3 +63,29 @@ main {
   color: #777;
   font-size: 13px;
 }
+
+.feed-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.feed-tabs button {
+  border: none;
+  background: transparent;
+  color: #777;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.feed-tabs button.active {
+  background-color: #536b59;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.feed-tabs button:active {
+  opacity: 0.7;
+}
