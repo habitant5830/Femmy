@@ -97,7 +97,40 @@ function loadPosts(feedType, page = null) {
         author.textContent = postItems.creator.name;
         author.classList.add("post-meta");
 
-        // Create score
+        // Create published time
+        const publishedDate = new Date(postItems.post.published);
+        const elapsedTime = Date.now() - publishedDate.getTime();
+        const elapsedMinutes = Math.floor(elapsedTime / 60000);
+        const elapsedHours = Math.floor(elapsedMinutes / 60);
+        const elapsedDays = Math.floor(elapsedHours / 24);
+
+        let publishedTime;
+
+        if (elapsedMinutes < 60) {
+          if (elapsedMinutes === 1) {
+            publishedTime = "1 minute ago";
+          } else {
+            publishedTime = elapsedMinutes + " minutes ago";
+          }
+        } else if (elapsedHours < 24) {
+          if (elapsedHours === 1) {
+            publishedTime = "1 hour ago";
+          } else {
+            publishedTime = elapsedHours + " hours ago";
+          }
+        } else {
+          if (elapsedDays === 1) {
+            publishedTime = "1 day ago";
+          } else {
+            publishedTime = elapsedDays + " days ago";
+          }
+        }
+
+        const time = document.createElement("p");
+        time.textContent = publishedTime;
+        time.classList.add("post-meta");
+
+        // Create stats container
         const statsContainer = document.createElement("div");
         const score = document.createElement("p");
         const comment = document.createElement("p");
@@ -118,6 +151,7 @@ function loadPosts(feedType, page = null) {
         }
 
         article.appendChild(author);
+        article.appendChild(time);
         statsContainer.appendChild(score);
         statsContainer.appendChild(comment);
         article.appendChild(statsContainer);
