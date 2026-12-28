@@ -2,8 +2,10 @@ const feedButtons = document.querySelectorAll(".feed-tabs button");
 const feedHeading = document.querySelector("#feed-heading");
 const postsContainer = document.querySelector("#posts-container");
 const feedStatus = document.querySelector("#feed-status");
+const loadMoreButton = document.querySelector("#load-more");
 
 let dataFeed = "all";
+let nextPage = null;
 
 function filterPosts() {
   postsContainer.querySelectorAll(".post").forEach(function (feedPosts) {
@@ -15,32 +17,29 @@ function filterPosts() {
   });
 }
 
-feedButtons.forEach(function (button) {
-  button.addEventListener("click", function () {
-    feedButtons.forEach(function (item) {
-      item.classList.remove("active");
-    });
-
-    button.classList.add("active");
-    dataFeed = button.textContent.toLowerCase();
-    loadPosts(button.textContent);
-    feedHeading.textContent = button.textContent + " Posts";
-    filterPosts();
-  });
-});
-
 // Fetch data from lemmy
-function loadPosts(feedType) {
-  fetch(
-    `https://lemmy.world/api/v3/post/list?type_=${feedType}&sort=Hot&limit=20`,
-  )
+function loadPosts(feedType, page = null) {
+  const url = new URL("https://lemmy.world/api/v3/post/list");
+
+  url.searchParams.set("type_", feedType);
+  url.searchParams.set("sort", "Hot");
+  url.searchParams.set("limit", "20");
+
+  if (page) {
+    url.searchParams.set("page_cursor", page);
+  }
+  loadMoreButton.disabled = true;
+  fetch(url)
     .then(function (response) {
       return response.json();
     })
     .then(function (data) {
-      postsContainer.replaceChildren();
+      if (!page) {
+        postsContainer.replaceChildren();
+      }
+      nextPage = data.next_page;
+      console.log("Saved cursor:", nextPage);
       feedStatus.textContent = "";
-      postsContainer.replaceChildren();
       data.posts.forEach(function (postItems) {
         const postUrl = new URL(postItems.post.ap_id);
         console.log(
@@ -90,7 +89,33 @@ function loadPosts(feedType) {
       console.error("Failed to load posts:", error);
       feedStatus.textContent =
         "Failed to load posts. Check your connection and try again.";
+    })
+    .finally(function () {
+      loadMoreButton.disabled = false;
     });
 }
+
+// Event listeners
+
+feedButtons.forEach(function (button) {
+  button.addEventListener("click", function () {
+    feedButtons.forEach(function (item) {
+      item.classList.remove("active");
+    });
+
+    button.classList.add("active");
+    dataFeed = button.textContent.toLowerCase();
+    nextPage = null;
+    loadPosts(button.textContent);
+    feedHeading.textContent = button.textContent + " Posts";
+    filterPosts();
+  });
+});
+
+loadMoreButton.addEventListener("click", function () {
+  if (nextPage) {
+    loadPosts(dataFeed[0].toUpperCase() + dataFeed.slice(1), nextPage);
+  }
+});
 
 loadPosts("Local");
