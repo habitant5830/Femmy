@@ -10,16 +10,6 @@ let nextPage = null;
 let isLoading = false;
 let currentController = null;
 
-function filterPosts() {
-  postsContainer.querySelectorAll(".post").forEach(function (feedPosts) {
-    if (dataFeed === "all" || feedPosts.dataset.instance === "lemmy.world") {
-      feedPosts.style.display = "";
-    } else {
-      feedPosts.style.display = "none";
-    }
-  });
-}
-
 // Fetch data from lemmy
 function loadPosts(feedType, page = null) {
   // Is already loading?
@@ -55,9 +45,11 @@ function loadPosts(feedType, page = null) {
       if (currentController !== controller) {
         return;
       }
+
       if (!page) {
         postsContainer.replaceChildren();
         displayedPosts.clear();
+        nextPage = null;
       }
 
       // Nextpage exists?
@@ -70,15 +62,58 @@ function loadPosts(feedType, page = null) {
 
       console.log("Saved cursor:", nextPage);
       feedStatus.textContent = "";
+
+      // Checking and validating feeds
+      if (!Array.isArray(data.posts)) {
+        throw new Error("Invalid posts data");
+      }
+
+      if (data.posts.length === 0) {
+        loadMoreButton.style.display = "none";
+        feedStatus.textContent = "No posts found.";
+        return;
+      }
+
       data.posts.forEach(function (postItems) {
+        // Required fields validation
+        if (
+          !postItems.post ||
+          !postItems.creator ||
+          !postItems.community ||
+          !postItems.counts
+        ) {
+          return;
+        }
+        if (
+          !postItems.post.name ||
+          !postItems.post.ap_id ||
+          !postItems.creator.name ||
+          !postItems.community.title ||
+          typeof postItems.counts.score !== "number" ||
+          typeof postItems.counts.comments !== "number"
+        ) {
+          return;
+        }
+
+        // Url validation
+        let postUrl;
+        try {
+          postUrl = new URL(postItems.post.ap_id);
+          if (postUrl.protocol !== "http:" && postUrl.protocol !== "https:") {
+            return;
+          }
+        } catch {
+          return;
+        }
+
         // Deduplicating feed posts
         const ap_id = postItems.post.ap_id;
         if (displayedPosts.has(ap_id)) {
           return;
         }
+
         displayedPosts.add(ap_id);
 
-        const postUrl = new URL(postItems.post.ap_id);
         console.log(
           "Instance:",
           postUrl.hostname,
@@ -113,32 +148,42 @@ function loadPosts(feedType, page = null) {
         author.textContent = postItems.creator.name;
         author.classList.add("post-meta");
 
-        // Create published time
-        const publishedDate = new Date(postItems.post.published);
-        const elapsedTime = Date.now() - publishedDate.getTime();
-        const elapsedMinutes = Math.floor(elapsedTime / 60000);
-        const elapsedHours = Math.floor(elapsedMinutes / 60);
-        const elapsedDays = Math.floor(elapsedHours / 24);
-
         let publishedTime;
 
-        if (elapsedMinutes < 60) {
-          if (elapsedMinutes === 1) {
-            publishedTime = "1 minute ago";
-          } else {
-            publishedTime = elapsedMinutes + " minutes ago";
-          }
-        } else if (elapsedHours < 24) {
-          if (elapsedHours === 1) {
-            publishedTime = "1 hour ago";
-          } else {
-            publishedTime = elapsedHours + " hours ago";
-          }
+        if (!postItems.post.published) {
+          publishedTime = "Date unavailable";
         } else {
-          if (elapsedDays === 1) {
-            publishedTime = "1 day ago";
+          const publishedDate = new Date(postItems.post.published);
+
+          if (Number.isNaN(publishedDate.getTime())) {
+            publishedTime = "Date unavailable";
           } else {
-            publishedTime = elapsedDays + " days ago";
+            const elapsedTime = Date.now() - publishedDate.getTime();
+            const elapsedMinutes = Math.floor(elapsedTime / 60000);
+            const elapsedHours = Math.floor(elapsedMinutes / 60);
+            const elapsedDays = Math.floor(elapsedHours / 24);
+
+            if (elapsedMinutes < 1) {
+              publishedTime = "Just now";
+            } else if (elapsedMinutes < 60) {
+              if (elapsedMinutes === 1) {
+                publishedTime = "1 minute ago";
+              } else {
+                publishedTime = elapsedMinutes + " minutes ago";
+              }
+            } else if (elapsedHours < 24) {
+              if (elapsedHours === 1) {
+                publishedTime = "1 hour ago";
+              } else {
+                publishedTime = elapsedHours + " hours ago";
+              }
+            } else {
+              if (elapsedDays === 1) {
+                publishedTime = "1 day ago";
+              } else {
+                publishedTime = elapsedDays + " days ago";
+              }
+            }
           }
         }
 
