@@ -42,8 +42,15 @@ function loadPosts(feedType, page = null) {
   currentController = controller;
   fetch(url, { signal: controller.signal })
     .then(function (response) {
+      if (!response.ok) {
+        const error = new Error(response.status);
+        error.name = "HttpError";
+        throw error;
+      }
+
       return response.json();
     })
+
     .then(function (data) {
       if (currentController !== controller) {
         return;
@@ -195,9 +202,15 @@ function loadPosts(feedType, page = null) {
       if (controller.signal.aborted || currentController !== controller) {
         return;
       }
+
       console.error("Failed to load posts:", error);
-      feedStatus.textContent =
-        "Failed to load posts. Check your connection and try again.";
+
+      if (error.name === "HttpError") {
+        feedStatus.textContent = "Server error: " + error.message;
+      } else {
+        feedStatus.textContent =
+          "Failed to load posts. Check your connection and try again.";
+      }
     })
     .finally(function () {
       if (currentController === controller) {
