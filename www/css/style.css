@@ -101,6 +101,43 @@ main {
   margin: 0;
 }
 
+.post .heading {
+  color: #242522;
+  font-size: 18px;
+  text-decoration: none;
+}
+
+.post .heading:hover {
+  color: #536b59;
+}
+
+.post p {
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+.post button {
+  border: none;
+  background: none;
+  color: #536b59;
+  padding: 4px 0;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.post button:hover {
+  color: #354b3b;
+  text-decoration: underline;
+}
+
+.post button:focus-visible {
+  outline: 2px solid #536b59;
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
 .community {
   text-decoration: none;
 }

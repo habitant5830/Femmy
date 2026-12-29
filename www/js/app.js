@@ -90,7 +90,16 @@ function loadPosts(feedType, page = null) {
 
         // Create title
         const title = document.createElement("h3");
-        title.textContent = postItems.post.name;
+        const titleLink = document.createElement("a");
+
+        titleLink.textContent = postItems.post.name;
+        titleLink.href = postItems.post.ap_id;
+        titleLink.classList.add("heading");
+
+        titleLink.target = "_blank";
+        titleLink.rel = "noopener noreferrer";
+
+        title.appendChild(titleLink);
 
         // Create author
         const author = document.createElement("p");
@@ -150,6 +159,28 @@ function loadPosts(feedType, page = null) {
           article.appendChild(image);
         }
 
+        // Create body and read more button
+        const body = document.createElement("p");
+        if (postItems.post.body) {
+          if (postItems.post.body.length > 300) {
+            body.textContent = postItems.post.body.slice(0, 300) + "...";
+
+            const readMore = document.createElement("button");
+            readMore.textContent = "Read more";
+
+            readMore.addEventListener("click", function () {
+              body.textContent = postItems.post.body;
+              readMore.remove();
+            });
+
+            article.appendChild(body);
+            article.appendChild(readMore);
+          } else {
+            body.textContent = postItems.post.body;
+            article.appendChild(body);
+          }
+        }
+
         article.appendChild(author);
         article.appendChild(time);
         statsContainer.appendChild(score);
@@ -195,6 +226,7 @@ feedButtons.forEach(function (button) {
   });
 });
 
+// Load more button
 loadMoreButton.addEventListener("click", function () {
   if (nextPage) {
     loadPosts(dataFeed[0].toUpperCase() + dataFeed.slice(1), nextPage);
