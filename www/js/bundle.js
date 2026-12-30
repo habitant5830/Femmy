@@ -4420,6 +4420,7 @@ var nextPage = null;
 var isLoading = false;
 var currentController = null;
 var selectedCommunity = null;
+var feedScrollPosition = 0;
 function renderMarkdown(container, markdown) {
   const spoilerPattern = /^::: spoiler[ \t]+(.+?)\r?\n([\s\S]*?)^:::[ \t]*$/gm;
   let html2 = "";
@@ -4440,13 +4441,40 @@ function renderMarkdown(container, markdown) {
   const safeHtml = purify_default.sanitize(html2);
   container.innerHTML = safeHtml;
 }
+function displayCommunity(community) {
+  selectedCommunity = community;
+  communityTitle.textContent = community.title;
+  renderMarkdown(communityDescription, community.description || "");
+  showCommunityView();
+  const feedType = dataFeed[0].toUpperCase() + dataFeed.slice(1);
+  loadPosts(feedType);
+}
+async function openCommunityByAddress(address) {
+  const url = new URL("https://lemmy.world/api/v3/community");
+  url.searchParams.set("name", address);
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error("Community lookup failed: " + response.status);
+    }
+    const data = await response.json();
+    if (!data.community_view?.community) {
+      throw new Error("Community not found.");
+    }
+    displayCommunity(data.community_view.community);
+  } catch (error) {
+    console.error("Failed to open community:", error);
+    communityDescription.textContent = "Unable to load this community. Check your connection or community address.";
+    showCommunityView();
+  }
+}
 function showCommunityView() {
   feedView.hidden = true;
   communityView.hidden = false;
 }
 function showFeedView() {
   feedView.hidden = false;
-  communityView.hidden = false;
+  communityView.hidden = true;
 }
 function loadPosts(feedType, page = null) {
   if (isLoading && page) {
@@ -4542,14 +4570,15 @@ function loadPosts(feedType, page = null) {
       communityName.href = postItems.community.actor_id;
       communityName.addEventListener("click", function(event) {
         event.preventDefault();
-        selectedCommunity = postItems.community;
-        communityTitle.textContent = selectedCommunity.title;
-        renderMarkdown(
-          communityDescription,
-          selectedCommunity.description || ""
+        const communityAddress = `${postItems.community.name}@${new URL(postItems.community.actor_id).hostname}`;
+        const communityUrl = new URL(window.location.href);
+        communityUrl.searchParams.set("community", communityAddress);
+        window.history.pushState(
+          { community: communityAddress },
+          "",
+          communityUrl
         );
-        showCommunityView();
-        loadPosts(dataFeed);
+        displayCommunity(postItems.community);
       });
       const title = document.createElement("h3");
       const titleLink = document.createElement("a");
@@ -4674,14 +4703,39 @@ loadMoreButton.addEventListener("click", function() {
   }
 });
 communityBack.addEventListener("click", function() {
+  const feedUrl = new URL(window.location.href);
+  feedUrl.searchParams.delete("community");
+  window.history.replaceState({}, "", feedUrl);
+  selectedCommunity = null;
   showFeedView();
+  const feedType = dataFeed[0].toUpperCase() + dataFeed.slice(1);
+  loadPosts(feedType);
+  window.scrollTo(0, feedScrollPosition);
+});
+window.addEventListener("popstate", function() {
+  const address = new URLSearchParams(window.location.search).get("community");
+  if (address) {
+    openCommunityByAddress(address);
+  } else {
+    selectedCommunity = null;
+    showFeedView();
+    const feedType = dataFeed[0].toUpperCase() + dataFeed.slice(1);
+    loadPosts(feedType);
+  }
 });
 communityLoadMore.addEventListener("click", function() {
   if (nextPage && selectedCommunity) {
     loadPosts(dataFeed, nextPage);
   }
 });
-loadPosts("Local");
+var initialCommunity = new URLSearchParams(window.location.search).get(
+  "community"
+);
+if (initialCommunity) {
+  openCommunityByAddress(initialCommunity);
+} else {
+  loadPosts("Local");
+}
 /*! Bundled license information:
 
 dompurify/dist/purify.es.mjs:
