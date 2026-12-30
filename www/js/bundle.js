@@ -4421,7 +4421,22 @@ var isLoading = false;
 var currentController = null;
 var selectedCommunity = null;
 function renderMarkdown(container, markdown) {
-  const html2 = $.parse(markdown);
+  const spoilerPattern = /^::: spoiler[ \t]+(.+?)\r?\n([\s\S]*?)^:::[ \t]*$/gm;
+  let html2 = "";
+  let lastIndex = 0;
+  for (const match of markdown.matchAll(spoilerPattern)) {
+    html2 += $.parse(markdown.slice(lastIndex, match.index));
+    const title = $.parseInline(match[1]);
+    const content = $.parse(match[2]);
+    html2 += `
+      <details>
+        <summary>${title}</summary>
+        ${content}
+      </details>
+    `;
+    lastIndex = match.index + match[0].length;
+  }
+  html2 += $.parse(markdown.slice(lastIndex));
   const safeHtml = purify_default.sanitize(html2);
   container.innerHTML = safeHtml;
 }

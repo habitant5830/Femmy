@@ -26,7 +26,34 @@ let currentController = null;
 let selectedCommunity = null;
 
 function renderMarkdown(container, markdown) {
-  const html = marked.parse(markdown);
+  const spoilerPattern = /^::: spoiler[ \t]+(.+?)\r?\n([\s\S]*?)^:::[ \t]*$/gm;
+
+  let html = "";
+  let lastIndex = 0;
+
+  for (const match of markdown.matchAll(spoilerPattern)) {
+    // Render Markdown before the spoiler.
+    html += marked.parse(markdown.slice(lastIndex, match.index));
+
+    // Render the spoiler title and its contents separately.
+    const title = marked.parseInline(match[1]);
+    const content = marked.parse(match[2]);
+
+    // Build the expandable spoiler.
+    html += `
+      <details>
+        <summary>${title}</summary>
+        ${content}
+      </details>
+    `;
+
+    lastIndex = match.index + match[0].length;
+  }
+
+  // Render everything after the last spoiler.
+  html += marked.parse(markdown.slice(lastIndex));
+
+  // Sanitize the complete HTML before displaying it.
   const safeHtml = DOMPurify.sanitize(html);
 
   container.innerHTML = safeHtml;
