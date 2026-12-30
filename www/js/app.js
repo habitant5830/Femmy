@@ -1,3 +1,9 @@
+// Import modules
+import { marked } from "marked";
+import DOMPurify from "dompurify";
+
+// Feed view
+const feedView = document.querySelector("#feed-view");
 const feedButtons = document.querySelectorAll(".feed-tabs button");
 const feedHeading = document.querySelector("#feed-heading");
 const postsContainer = document.querySelector("#posts-container");
@@ -5,10 +11,36 @@ const feedStatus = document.querySelector("#feed-status");
 const loadMoreButton = document.querySelector("#load-more");
 const displayedPosts = new Set();
 
+// Community view
+const communityView = document.querySelector("#community-view");
+const communityBack = document.querySelector("#community-back");
+const communityTitle = document.querySelector("#community-title");
+const communityDescription = document.querySelector("#community-description");
+const communityPosts = document.querySelector("#community-posts");
+const communityLoadMore = document.querySelector("#community-load-more");
+
 let dataFeed = "all";
 let nextPage = null;
 let isLoading = false;
 let currentController = null;
+let selectedCommunity = null;
+
+function renderMarkdown(container, markdown) {
+  const html = marked.parse(markdown);
+  const safeHtml = DOMPurify.sanitize(html);
+
+  container.innerHTML = safeHtml;
+}
+
+function showCommunityView() {
+  feedView.hidden = true;
+  communityView.hidden = false;
+}
+
+function showFeedView() {
+  feedView.hidden = false;
+  communityView.hidden = false;
+}
 
 // Fetch data from lemmy
 function loadPosts(feedType, page = null) {
@@ -22,6 +54,14 @@ function loadPosts(feedType, page = null) {
   url.searchParams.set("type_", feedType);
   url.searchParams.set("sort", "Hot");
   url.searchParams.set("limit", "20");
+
+  if (selectedCommunity) {
+    url.searchParams.delete("type_");
+    url.searchParams.set("community_id", selectedCommunity.id);
+  } else {
+    url.searchParams.delete("community_id");
+    url.searchParams.set("type_", feedType);
+  }
 
   if (page) {
     url.searchParams.set("page_cursor", page);
@@ -46,8 +86,14 @@ function loadPosts(feedType, page = null) {
         return;
       }
 
+      const targetContainer = selectedCommunity
+        ? communityPosts
+        : postsContainer;
+      const targetLoadMore = selectedCommunity
+        ? communityLoadMore
+        : loadMoreButton;
       if (!page) {
-        postsContainer.replaceChildren();
+        targetContainer.replaceChildren();
         displayedPosts.clear();
         nextPage = null;
       }
@@ -55,9 +101,9 @@ function loadPosts(feedType, page = null) {
       // Nextpage exists?
       nextPage = data.next_page;
       if (nextPage) {
-        loadMoreButton.style.display = "block";
+        targetLoadMore.style.display = "block";
       } else {
-        loadMoreButton.style.display = "none";
+        targetLoadMore.style.display = "none";
       }
 
       console.log("Saved cursor:", nextPage);
@@ -95,6 +141,7 @@ function loadPosts(feedType, page = null) {
           return;
         }
 
+        console.log("Community:", postItems.community);
         // Url validation
         let postUrl;
         try {
@@ -121,6 +168,7 @@ function loadPosts(feedType, page = null) {
           postUrl.hostname === "lemmy.world",
         );
         // Create article tag
+
         const article = document.createElement("article");
         article.dataset.instance = postUrl.hostname;
         article.classList.add("post");
@@ -129,6 +177,18 @@ function loadPosts(feedType, page = null) {
         const communityName = document.createElement("a");
         communityName.textContent = postItems.community.title;
         communityName.classList.add("community");
+        communityName.href = postItems.community.actor_id;
+        communityName.addEventListener("click", function (event) {
+          event.preventDefault();
+          selectedCommunity = postItems.community;
+          communityTitle.textContent = selectedCommunity.title;
+          renderMarkdown(
+            communityDescription,
+            selectedCommunity.description || "",
+          );
+          showCommunityView();
+          loadPosts(dataFeed);
+        });
 
         // Create title
         const title = document.createElement("h3");
@@ -212,23 +272,23 @@ function loadPosts(feedType, page = null) {
         }
 
         // Create body and read more button
-        const body = document.createElement("p");
-        if (postItems.post.body) {
-          if (postItems.post.body.length > 300) {
-            body.textContent = postItems.post.body.slice(0, 300) + "...";
+        const body = document.createElement("div");
 
+        if (postItems.post.body) {
+          renderMarkdown(body, postItems.post.body);
+
+          if (postItems.post.body.length > 300) {
             const readMore = document.createElement("button");
             readMore.textContent = "Read more";
 
             readMore.addEventListener("click", function () {
-              body.textContent = postItems.post.body;
+              renderMarkdown(body, postItems.post.body);
               readMore.remove();
             });
 
             article.appendChild(body);
             article.appendChild(readMore);
           } else {
-            body.textContent = postItems.post.body;
             article.appendChild(body);
           }
         }
@@ -240,7 +300,7 @@ function loadPosts(feedType, page = null) {
         article.appendChild(statsContainer);
 
         // Append article to post container
-        postsContainer.appendChild(article);
+        targetContainer.appendChild(article);
       });
     })
     .catch(function (error) {
@@ -266,7 +326,7 @@ function loadPosts(feedType, page = null) {
 }
 
 // Event listeners
-
+// Feed view buttons
 feedButtons.forEach(function (button) {
   button.addEventListener("click", function () {
     if (currentController) {
@@ -284,10 +344,20 @@ feedButtons.forEach(function (button) {
   });
 });
 
-// Load more button
 loadMoreButton.addEventListener("click", function () {
   if (nextPage) {
     loadPosts(dataFeed[0].toUpperCase() + dataFeed.slice(1), nextPage);
+  }
+});
+
+// Commmunity view buttons
+communityBack.addEventListener("click", function () {
+  showFeedView();
+});
+
+communityLoadMore.addEventListener("click", function () {
+  if (nextPage && selectedCommunity) {
+    loadPosts(dataFeed, nextPage);
   }
 });
 

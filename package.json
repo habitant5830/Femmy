@@ -4,6 +4,7 @@
   "description": "A simple lemmy android client written on capacitor and gradle.",
   "main": "index.js",
   "scripts": {
+    "build": "esbuild www/js/app.js --bundle --format=esm --outfile=www/js/bundle.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
@@ -12,9 +13,12 @@
   "type": "module",
   "dependencies": {
     "@capacitor/android": "^9.2.1",
-    "@capacitor/core": "^9.2.1"
+    "@capacitor/core": "^9.2.1",
+    "dompurify": "^3.5.2",
+    "marked": "^18.4.5"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.2.1"
+    "@capacitor/cli": "^9.2.1",
+    "esbuild": "^0.28.2"
   }
 }
